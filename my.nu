@@ -78,7 +78,8 @@ export def "my excuses" [
     # where the miner recorded the sponsoree's email (from the changes file)
     # count
     let sponsored_pairs = (with-spinner $"Fetching sponsorships for ($me)..." {
-        let rows = (fetch-sponsorships (lp-display-name $me)
+        # Best-effort enrichment: a UDD outage must not abort the excuses view.
+        let rows = (try { fetch-sponsorships (lp-display-name $me) } catch { [] }
             | where {|r| ($r | get -o sponsoree_email | default "") != "" })
         if ($rows | is-empty) { [] } else { $rows | select package version }
     })

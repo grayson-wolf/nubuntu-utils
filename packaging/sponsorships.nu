@@ -61,6 +61,21 @@ def parse-sponsorships [html: string]: nothing -> table {
     | where { $in != null }
 }
 
+# GET the miner with `render=html`. The endpoint is slow and flaky
+# so force HTTP/1.1, bound the transfer, and retry before
+# giving up.
+def miner-get [params: list]: nothing -> any {
+    mut last_err = ""
+    for attempt in 1..3 {
+        let raw = (^curl -sfS --http1.1 --connect-timeout 15 --max-time 60 -G $MINER_URL
+            --data-urlencode "render=html" ...$params | complete)
+        if $raw.exit_code == 0 { return $raw.stdout }
+        $last_err = ($raw.stderr | str trim)
+        if $attempt < 3 { sleep 2sec }
+    }
+    error make { msg: $"UDD sponsorship miner unreachable after 3 attempts: ($last_err)" }
+}
+
 # Fetch sponsorship rows for a real `name`. By default `name` is the
 # sponsoree (packages sponsored FOR them); with `--given` it is the sponsor
 # (packages they sponsored for others). Disk-cached 5 minutes.
@@ -81,9 +96,7 @@ export def fetch-sponsorships [
         [--data-urlencode "sponsor=" --data-urlencode "sponsor_search=name"
          --data-urlencode $"sponsoree=($name)" --data-urlencode "sponsoree_search=name"]
     }
-    let raw = (^curl -sfG $MINER_URL --data-urlencode "render=html" ...$params | complete)
-    if $raw.exit_code != 0 { return [] }
-    let rows = (parse-sponsorships $raw.stdout)
+    let rows = (parse-sponsorships (miner-get $params))
     if ($rows | is-not-empty) { cache-save $path $rows }
     $rows
 }
