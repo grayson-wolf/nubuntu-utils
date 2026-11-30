@@ -29,10 +29,38 @@ def archive-control-needs-vm [pkg: string, series: string]: nothing -> bool {
     $probe
 }
 
+# Resolve the autopkgtest-build-lxd inputs for a distro: the release name
+# used in the published image alias, the source image to build from, and the
+# env overrides to build it with.
+#
+# build-lxd.sh derives both the alias (autopkgtest/<distro>/<release>/<arch>)
+# and its old-image cleanup key (the description) from the *container's*
+# release, which is identical whether the source image is ubuntu-daily or
+# ubuntu-minimal-daily — so a minimal rebuild would repoint the shared alias
+# and delete the regular image. Overriding RELEASE gives the minimal image
+# its own "<distro>-minimal" alias/description; setup-testbed would then
+# rewrite the testbed's apt Suites from that fake release name, so pair the
+# override with AUTOPKGTEST_KEEP_APT_SOURCES to keep the image's own sources.
+def buildlxd-vars [
+    distro: string # e.g. noble, resolute, stonking
+    minimal: bool  # build from ubuntu-minimal-daily instead of ubuntu-daily
+]: nothing -> record<release: string, source: string, env: list<string>> {
+    if $minimal {
+        {
+            release: $"($distro)-minimal"
+            source: $"ubuntu-minimal-daily:($distro)"
+            env: [$"RELEASE=($distro)-minimal" "AUTOPKGTEST_KEEP_APT_SOURCES=1"]
+        }
+    } else {
+        { release: $distro, source: $"ubuntu-daily:($distro)", env: [] }
+    }
+}
+
 # Build a package in a clean LXD container for a given distro.
 export def buildin [
     distro: string@release-completions # The distro to build in (e.g., noble, resolute, stonking)
     --binary (-b)                      # Also build binary packages
+    --minimal                          # Build the image from ubuntu-minimal-daily instead of ubuntu-daily
     --proposed (-p)                    # Build against the distro's -proposed pocket
 ]: nothing -> nothing {
     let pkg = (pkg-name)
@@ -49,11 +77,12 @@ export def buildin [
     }
 
     # Ensure the LXD image exists
-    let image = $"autopkgtest/ubuntu/($distro)/amd64"
+    let img_vars = (buildlxd-vars $distro $minimal)
+    let image = $"autopkgtest/ubuntu/($img_vars.release)/amd64"
     let img_exists = (lxc image list --format json | from json | where { $in.aliases | any { $in.name == $image } })
     if ($img_exists | is-empty) {
         sudo -v
-        gum spin --show-error --title $"Building LXD image for ($distro)..." -- sudo autopkgtest-build-lxd $"ubuntu-daily:($distro)"
+        gum spin --show-error --title $"Building LXD image for ($distro)..." -- sudo env ...$img_vars.env autopkgtest-build-lxd $img_vars.source
     }
 
     # Launch container
@@ -232,6 +261,7 @@ export def buildin [
 export def testin [
     distro: string@release-completions = $DEVEL_RELEASE # The distro to test in
     --proposed (-p)                                      # Enable the proposed pocket in the testbed (apt-pocket=proposed)
+    --minimal                                            # Build the testbed image from ubuntu-minimal-daily instead of ubuntu-daily
     --against: string                                    # Run this package's archive test suite against the local build
     --test: string@local-test-completions                # Run only the named test (autopkgtest --test-name)
     --vm                                                 # Force the VM backend (auto-enabled for isolation-machine tests)
@@ -250,6 +280,9 @@ export def testin [
         mut found = (glob $"../*_($ver)_amd64.changes" | first | default "")
         if ($found | is-empty) {
             print $"(ansi yellow)No binary build found for ($ver) — building one with buildin --binary first.(ansi reset)"
+            # --proposed is forwarded (it changes build-dep resolution and so
+            # the built binaries); --minimal is not — it governs only this
+            # command's own testbed image.
             buildin $distro --binary --proposed=$proposed
             $found = (glob $"../*_($ver)_amd64.changes" | first | default "")
             if ($found | is-empty) {
@@ -276,6 +309,7 @@ export def testin [
     let backend = if $needs_vm { "VM" } else { "container" }
     let launch_args = if $needs_vm { (vm-limit-args $memory $cpus $disk) } else { [] }
     let proposed_args = if $proposed { ["--apt-pocket=proposed"] } else { [] }
-    gum spin --show-error --title $"Building LXD ($backend) image for ($distro)..." -- sudo autopkgtest-build-lxd ...$vm_flag $"ubuntu-daily:($distro)"
-    sudo autopkgtest ...$pkg_args --shell-fail ...$test_args ...$proposed_args -- lxd $"autopkgtest/ubuntu/($distro)/amd64($image_suffix)" ...$launch_args
+    let img_vars = (buildlxd-vars $distro $minimal)
+    gum spin --show-error --title $"Building LXD ($backend) image for ($distro)..." -- sudo env ...$img_vars.env autopkgtest-build-lxd ...$vm_flag $img_vars.source
+    sudo autopkgtest ...$pkg_args --shell-fail ...$test_args ...$proposed_args -- lxd $"autopkgtest/ubuntu/($img_vars.release)/amd64($image_suffix)" ...$launch_args
 }

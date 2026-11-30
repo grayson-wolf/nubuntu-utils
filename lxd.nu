@@ -53,14 +53,14 @@ export def lxc-reap [
 # Pass --vm for a virtual machine; --memory/--cpus/--disk size it (VM only).
 export def ephemeral [
     distro: string@release-completions # The image version to use (uses ubuntu-daily)
-    --minimal                          # Use ubuntu-daily-minimal instead of ubuntu-daily
+    --minimal                          # Use ubuntu-minimal-daily instead of ubuntu-daily
     --vm                               # Launch a virtual machine instead of a container
     --memory (-m): string@lxd-size-completions = "8GiB" # VM memory limit (VM only)
     --cpus (-c): int = 4               # VM CPU count (VM only)
     --disk (-d): string@lxd-size-completions = "40GiB"  # VM root disk size (VM only)
 ]: nothing -> nothing {
     let image_name = if $minimal {
-        $"ubuntu-daily-minimal:($distro)"
+        $"ubuntu-minimal-daily:($distro)"
     } else {
         $"ubuntu-daily:($distro)"
     }
