@@ -106,6 +106,9 @@ apps:
   pkg:
     command: bin/launch pkg
 
+  cleanpkg:
+    command: bin/launch cleanpkg
+
   salsa:
     command: bin/launch salsa
 

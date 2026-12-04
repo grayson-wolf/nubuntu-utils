@@ -7,7 +7,7 @@
 
 export use build.nu [cpbd, tarme, getdeps, test-urls, testurl]
 export use changelog.nu [dch-bump]
-export use navigation.nu [pkg, poc]
+export use navigation.nu [pkg, cleanpkg, poc]
 export use salsa.nu
 export use deps.nu [dep-components, revdeps, madison]
 export use resolvable.nu

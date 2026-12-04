@@ -101,6 +101,7 @@ excuses libsdl3 | where package =~ "freerdp"
 | Command | Description |
 |---|---|
 | `pkg` | Clone a package (or cd into it if already cloned) |
+| `cleanpkg` | Remove package checkouts idle for longer than a given duration (e.g. `cleanpkg 180day`) |
 | `salsa` | Clone a Debian salsa fork (auto-discovers upstream, forks if needed, clones into `<pkg>/salsa/`) |
 | `dch-bump` | Bump changelog version and commit with update-maintainer |
 | `poc` | Check which team(s) own a package |
