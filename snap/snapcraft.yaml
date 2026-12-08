@@ -154,6 +154,9 @@ apps:
   lxc-reap-all:
     command: bin/launch lxc-reap-all
 
+  regen-tree:
+    command: bin/launch regen-tree
+
   tarme:
     command: bin/launch tarme
 

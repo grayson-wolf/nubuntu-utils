@@ -150,3 +150,19 @@ export def testurl []: nothing -> nothing {
         print $"($arch): ($b_link) ($p_link)\n($base)\n"
     }
 }
+
+# Regenerate the working tree from an orig tarball. This preserves the debian directory.
+export def regen-tree [
+    tarball: path # The orig tarball to use.
+]: nothing -> nothing {
+    if (./debian | path exists) {
+        gum confirm $"Regenerate the working tree from ($tarball)? This will delete any local changes."
+        let hold = mktemp -d
+        mv debian hold/debian
+        rm -r ./*
+        tar -xf $tarball --strip-components=1
+        mv hold/debian debian
+    } else {
+        error make "The working directory has no debian subdirectory and is thus probably not a package. Bailing!"
+    }
+}

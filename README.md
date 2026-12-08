@@ -115,6 +115,7 @@ excuses libsdl3 | where package =~ "freerdp"
 |---|---|
 | `cpbd` | Clear parent build directory of old artifacts |
 | `tarme` | Fetch the orig tarball for the current package |
+| `regen-tree` | Regenerate the working tree from an orig tarball, preserving `debian/` |
 | `getdeps` | Install build dependencies via mk-build-deps |
 | `test-urls` | Generate autopkgtest request URLs for the current PPA upload |
 | `buildin` | Build source or binary package in a clean LXD container |

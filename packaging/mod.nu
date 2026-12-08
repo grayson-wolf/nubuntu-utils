@@ -5,7 +5,7 @@
 # directly by their consumers, not surfaced into the user namespace. The tests
 # barrel is itself curated, so re-export it wholesale.
 
-export use build.nu [cpbd, tarme, getdeps, test-urls, testurl]
+export use build.nu [cpbd, tarme, getdeps, test-urls, testurl, regen-tree]
 export use changelog.nu [dch-bump]
 export use navigation.nu [pkg, cleanpkg, poc]
 export use salsa.nu
