@@ -230,7 +230,7 @@ export def buildin [
         print $"  ($buildinfo)"
         print $"  ($pkg)_($ver).debian.tar.xz"
         if $binary {
-            # Same manifest as the pull step: every file the .changes lists.
+            # Same manifest as the pull step: every file the .rchanges lists.
             # A name glob ($pkg)_*.deb misses dbgsym .ddebs and any binary
             # whose name differs from the source package's.
             let names = (
@@ -289,8 +289,16 @@ export def testin [
                 error make { msg: $"buildin --binary did not produce a ../*_($ver)_amd64.changes" }
             }
         }
-        # testbinary (.changes) first, then the testsrc (bare archive source name)
-        [($found | path expand) $against]
+        # Pass the built .debs as testbinaries
+        let changes = ($found | path expand)
+        let debs = (open --raw $changes
+            | lines
+            | skip until {|l| ($l | str trim | str starts-with "Files:") }
+            | skip 1
+            | take while {|l| ($l | str starts-with " ") }
+            | where {|l| $l | str ends-with ".deb" }
+            | each {|l| ($changes | path dirname) | path join ($l | split row -r '\s+' | last) })
+        [...$debs $against]
     } else { ["."] }
 
     # VM detection reads the relevant debian/tests/control: the package's own
@@ -310,6 +318,15 @@ export def testin [
     let launch_args = if $needs_vm { (vm-limit-args $memory $cpus $disk) } else { [] }
     let proposed_args = if $proposed { ["--apt-pocket=proposed"] } else { [] }
     let img_vars = (buildlxd-vars $distro $minimal)
-    gum spin --show-error --title $"Building LXD ($backend) image for ($distro)..." -- sudo env ...$img_vars.env autopkgtest-build-lxd ...$vm_flag $img_vars.source
+    # Skip the image build when one is already published (lxc image delete forces a refresh).
+    let image = $"autopkgtest/ubuntu/($img_vars.release)/amd64($image_suffix)"
+    let img_exists = (lxc image list --format json | from json | where { $in.aliases | any { $in.name == $image } })
+    if ($img_exists | is-empty) {
+        # Re-validate sudo right before the build: a --against binary buildin
+        # above can outlive the sudo timestamp, and a password prompt raised
+        # under gum spin is invisible and hangs forever.
+        sudo -v
+        gum spin --show-error --title $"Building LXD ($backend) image for ($distro)..." -- sudo env ...$img_vars.env autopkgtest-build-lxd ...$vm_flag $img_vars.source
+    }
     sudo autopkgtest ...$pkg_args --shell-fail ...$test_args ...$proposed_args -- lxd $"autopkgtest/ubuntu/($img_vars.release)/amd64($image_suffix)" ...$launch_args
 }
