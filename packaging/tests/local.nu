@@ -124,7 +124,7 @@ export def buildin [
     }
 
     # Install build tooling
-    gum spin --show-error --title "Installing build tools in container..." -- lxc exec $container -- apt-get install -y -qq build-essential debhelper devscripts equivs
+    gum spin --show-error --title "Installing build tools in container..." -- lxc exec $container -- env DEBIAN_FRONTEND=noninteractive apt-get install -y -qq build-essential debhelper devscripts equivs
 
     # Copy source tree into container (tar pipe). Exclude VCS internals and
     # gitignored/untracked artifacts
@@ -136,7 +136,7 @@ export def buildin [
     }
 
     # Install build dependencies
-    gum spin --show-error --title "Installing build dependencies..." -- lxc exec $container -- bash -c $"cd /root/($pkg) && apt-get build-dep -y -qq ."
+    gum spin --show-error --title "Installing build dependencies..." -- lxc exec $container -- bash -c $"cd /root/($pkg) && DEBIAN_FRONTEND=noninteractive apt-get build-dep -y -qq ."
 
     # Fetch orig tarball
     gum spin --show-error --title "Fetching orig tarball..." -- lxc exec $container -- bash -c $"cd /root/($pkg) && origtargz"
