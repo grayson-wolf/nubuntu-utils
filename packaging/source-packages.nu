@@ -6,7 +6,7 @@
 # Debian gzipped (~240KB).
 
 use cache.nu *
-use ../ubuntu-versions.nu [DEVEL_RELEASE]
+use ../ubuntu-versions.nu [DEVEL_RELEASE, SUPPORTED_RELEASES]
 
 const CACHE_TTL = 1day
 
@@ -94,11 +94,18 @@ export def is-source-package [
     $name in $names
 }
 
-# Check whether a name is a known source package in Ubuntu OR Debian
+# Check whether a name is a known source package in Ubuntu OR Debian.
 export def is-known-source-package [name: string]: nothing -> any {
-    let ubuntu = (is-source-package $name --distro ubuntu)
-    if $ubuntu == true { return true }
+    let devel = (is-source-package $name --distro ubuntu)
+    if $devel == true { return true }
     let debian = (is-source-package $name --distro debian)
-    if $ubuntu == null and $debian == null { return null }
-    ($ubuntu == true) or ($debian == true)
+    if $debian == true { return true }
+
+    let older = ($SUPPORTED_RELEASES
+        | where {|s| $s != $DEVEL_RELEASE }
+        | each {|s| is-source-package $name --distro ubuntu $s })
+    if true in $older { return true }
+
+    if ($devel == false) or ($debian == false) or (false in $older) { return false }
+    null
 }

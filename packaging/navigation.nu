@@ -36,7 +36,7 @@ export def --env pkg [
         cd $pkg_dir
     } else {
         match (with-spinner $"Validating ($package)..." { is-known-source-package $package }) {
-            false => { error make { msg: $"($package) is not a known source package in Ubuntu or Debian." } }
+            false => { error make { msg: "($package) is not a known source package in any supported Ubuntu release or Debian." } }
             null => { print -e $"(ansi yellow)Could not verify ($package) \(offline?\); proceeding anyway.(ansi reset)" }
             true => {}
         }
