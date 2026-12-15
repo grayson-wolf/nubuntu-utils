@@ -316,6 +316,13 @@ export def testin [
     let image_suffix = if $needs_vm { "/vm" } else { "" }
     let backend = if $needs_vm { "VM" } else { "container" }
     let launch_args = if $needs_vm { (vm-limit-args $memory $cpus $disk) } else { [] }
+
+    if not $needs_vm {
+        let tuned = ($memory != "8GiB") or ($cpus != 4) or ($disk != "40GiB")
+        if $tuned {
+            print $"(ansi yellow)Warning: using the container backend — --memory/--cpus/--disk are ignored here \(they only apply to --vm\). The testbed's disk is bounded by the LXD storage pool, not by any flag.(ansi reset)"
+        }
+    }
     let proposed_args = if $proposed { ["--apt-pocket=proposed"] } else { [] }
     let img_vars = (buildlxd-vars $distro $minimal)
     # Skip the image build when one is already published (lxc image delete forces a refresh).
