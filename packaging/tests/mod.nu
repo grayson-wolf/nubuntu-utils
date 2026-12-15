@@ -9,4 +9,4 @@
 export use migration.nu [excuses, excuses-clusters]
 export use autopkgtest.nu [retry-regressions, migration-reference]
 export use archive.nu [archive-tests]
-export use local.nu [buildin, testin]
+export use local.nu [buildin, testin, testin-reap]

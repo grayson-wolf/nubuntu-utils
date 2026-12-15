@@ -163,6 +163,9 @@ apps:
   testin:
     command: bin/launch testin
 
+  testin-reap:
+    command: bin/launch testin-reap
+
   testurl:
     command: bin/launch testurl
 

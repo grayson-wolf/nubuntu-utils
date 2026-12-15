@@ -252,6 +252,39 @@ export def buildin [
     }
 }
 
+# Remove leftover testin scratch dirs.
+export def testin-reap [
+    --package: string                                    # Only remove dirs for this source package
+    --distro: string                                     # Only remove dirs for this distro
+]: nothing -> nothing {
+    let cache = ($env.NUBUNTU_CACHE_DIR? | default $"($env.HOME)/.cache/nubuntu-utils")
+    let adt_dir = $"($cache)/autopkgtest"
+    if not ($adt_dir | path exists) {
+        print $"No scratch dir at ($adt_dir) — nothing to remove."
+        return
+    }
+    let targets = (glob $"($adt_dir)/*"
+        | where {|d| ($package | is-empty) or (($d | path basename) | str starts-with $"($package)-") }
+        | where {|d| ($distro | is-empty) or (($d | path basename) | str contains $"-($distro)-") })
+    if ($targets | is-empty) {
+        print "No leftover scratch dirs to remove."
+        return
+    }
+    for d in $targets {
+        let size = (^du -sh $d | complete | get stdout | split row "\t" | first | str trim)
+        print $"  ($size)\t($d)"
+    }
+    for d in $targets {
+        # dirs kept from failed testin runs contain root-owned files
+        # (autopkgtest runs under sudo), so escalate per-dir only if needed
+        let removed = (try { rm -rf $d; true } catch { false })
+        if not $removed {
+            sudo rm -rf $d
+        }
+    }
+    print $"Removed ($targets | length) scratch dir\(s\)."
+}
+
 # Run autopkgtests in a specific distro's lxd image.
 # Defaults to the current development release.
 # Automatically uses a VM if any test requires isolation-machine; --vm forces
@@ -323,6 +356,15 @@ export def testin [
             print $"(ansi yellow)Warning: using the container backend — --memory/--cpus/--disk are ignored here \(they only apply to --vm\). The testbed's disk is bounded by the LXD storage pool, not by any flag.(ansi reset)"
         }
     }
+
+    # give the test a non-/tmp tmpdir to avoid overflow.
+    let pkg = (pkg-name)
+    let cache = ($env.NUBUNTU_CACHE_DIR? | default $"($env.HOME)/.cache/nubuntu-utils")
+    let adt_dir = $"($cache)/autopkgtest"
+    if not ($adt_dir | path exists) { mkdir $adt_dir }
+    # supersede leftovers from earlier failed runs of this package+distro
+    glob $"($adt_dir)/($pkg)-($distro)-*" | each {|d| rm -rf $d }
+    let adt_out = (mktemp -d --tmpdir-path $adt_dir $"($pkg)-($distro)-XXXXXX")
     let proposed_args = if $proposed { ["--apt-pocket=proposed"] } else { [] }
     let img_vars = (buildlxd-vars $distro $minimal)
     # Skip the image build when one is already published (lxc image delete forces a refresh).
@@ -335,5 +377,10 @@ export def testin [
         sudo -v
         gum spin --show-error --title $"Building LXD ($backend) image for ($distro)..." -- sudo env ...$img_vars.env autopkgtest-build-lxd ...$vm_flag $img_vars.source
     }
-    sudo autopkgtest ...$pkg_args --shell-fail ...$test_args ...$proposed_args -- lxd $"autopkgtest/ubuntu/($img_vars.release)/amd64($image_suffix)" ...$launch_args
+    sudo autopkgtest ...$pkg_args --output-dir $adt_out --shell-fail ...$test_args ...$proposed_args -- lxd $"autopkgtest/ubuntu/($img_vars.release)/amd64($image_suffix)" ...$launch_args
+    if $env.LAST_EXIT_CODE == 0 {
+        sudo rm -rf $adt_out
+    } else {
+        print $"(ansi yellow)autopkgtest exited ($env.LAST_EXIT_CODE) — full log, artifacts and trees kept in: ($adt_out)(ansi reset)"
+    }
 }
