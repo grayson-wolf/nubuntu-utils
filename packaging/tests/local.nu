@@ -363,7 +363,7 @@ export def testin [
     let adt_dir = $"($cache)/autopkgtest"
     if not ($adt_dir | path exists) { mkdir $adt_dir }
     # supersede leftovers from earlier failed runs of this package+distro
-    glob $"($adt_dir)/($pkg)-($distro)-*" | each {|d| rm -rf $d }
+    glob $"($adt_dir)/($pkg)-($distro)-*" | each {|d| sudo rm -rf $d }
     let adt_out = (mktemp -d --tmpdir-path $adt_dir $"($pkg)-($distro)-XXXXXX")
     let proposed_args = if $proposed { ["--apt-pocket=proposed"] } else { [] }
     let img_vars = (buildlxd-vars $distro $minimal)
