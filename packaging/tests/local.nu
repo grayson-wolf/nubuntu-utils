@@ -366,6 +366,7 @@ export def testin [
     glob $"($adt_dir)/($pkg)-($distro)-*" | each {|d| sudo rm -rf $d }
     let adt_out = (mktemp -d --tmpdir-path $adt_dir $"($pkg)-($distro)-XXXXXX")
     let proposed_args = if $proposed { ["--apt-pocket=proposed"] } else { [] }
+    let refresh_args = ["--setup-commands", "apt-get update"]
     let img_vars = (buildlxd-vars $distro $minimal)
     # Skip the image build when one is already published (lxc image delete forces a refresh).
     let image = $"autopkgtest/ubuntu/($img_vars.release)/amd64($image_suffix)"
@@ -377,7 +378,7 @@ export def testin [
         sudo -v
         gum spin --show-error --title $"Building LXD ($backend) image for ($distro)..." -- sudo env ...$img_vars.env autopkgtest-build-lxd ...$vm_flag $img_vars.source
     }
-    sudo autopkgtest ...$pkg_args --output-dir $adt_out --shell-fail ...$test_args ...$proposed_args -- lxd $"autopkgtest/ubuntu/($img_vars.release)/amd64($image_suffix)" ...$launch_args
+    sudo autopkgtest ...$pkg_args --output-dir $adt_out --shell-fail ...$test_args ...$proposed_args ...$refresh_args -- lxd $"autopkgtest/ubuntu/($img_vars.release)/amd64($image_suffix)" ...$launch_args
     if $env.LAST_EXIT_CODE == 0 {
         sudo rm -rf $adt_out
     } else {
